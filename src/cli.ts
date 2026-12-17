@@ -15,7 +15,17 @@ import {
   buildClaudeRenderContextFromStatusData,
   buildCodexRenderContextFromLocalState,
 } from "./data/render-context";
-import { parseCliCommand, HELP_TEXT } from "./cli/args";
+import { parseCliCommand, HELP_TEXT, type CliCommand } from "./cli/args";
+import {
+  activateLicense,
+  deactivateLicense,
+  ensureLicensed,
+  formatLicenseStatus,
+  LicenseError,
+  localLicenseStatus,
+  refreshLicense,
+  startTrial,
+} from "./license";
 import { emitIterm2Osc, writeStatusJson } from "./cli/output";
 import { printHistory, recordRenderContextSession } from "./cli/session-history";
 
@@ -116,6 +126,14 @@ async function renderWatch(intervalSec: number) {
   let lastHadOutput = false;
 
   const tick = async () => {
+    // 长时间运行跨过到期点时同样锁定，不靠重启才生效
+    const decision = await ensureLicensed();
+    if (!decision.allowed) {
+      console.error(`statux：${decision.message}`);
+      try { if (existsSync(lockPath)) unlinkSync(lockPath); } catch {}
+      closeHistoryDb();
+      process.exit(1);
+    }
     const ok = await renderOneshot();
     if (ok) {
       lastHadOutput = true;
@@ -151,9 +169,94 @@ async function renderWatch(intervalSec: number) {
   await new Promise(() => {});
 }
 
+/** license 子命令：到期锁定后仍可用，配置不删除 */
+async function runLicenseCommand(command: Extract<CliCommand, { type: "license" }>): Promise<number> {
+  try {
+    if (command.action === "status") {
+      const decision = localLicenseStatus();
+      console.log(formatLicenseStatus(decision));
+      return decision.allowed ? 0 : 1;
+    }
+    if (localLicenseStatus().mode === "source") {
+      console.log("源码 / 自行构建版不受激活限制，无需试用或激活。");
+      return 0;
+    }
+    if (command.action === "deactivate") {
+      console.log(await deactivateLicense());
+      return 0;
+    }
+    let decision;
+    if (command.action === "trial") {
+      decision = await startTrial();
+    } else if (command.action === "refresh") {
+      decision = await refreshLicense();
+    } else {
+      let code = command.code?.trim();
+      if (!code) {
+        const { createInterface } = await import("readline/promises");
+        const rl = createInterface({ input: process.stdin, output: process.stderr });
+        try {
+          code = (
+            await Promise.race([
+              rl.question("请输入激活码："),
+              new Promise<string>((resolve) => rl.once("close", () => resolve(""))),
+            ])
+          ).trim();
+        } finally {
+          rl.close();
+        }
+      }
+      if (!code) {
+        console.error("statux：未输入激活码。运行 `statux license activate` 后粘贴激活码即可。");
+        return 1;
+      }
+      decision = await activateLicense(code);
+    }
+    console.log(formatLicenseStatus(decision));
+    if (decision.allowed && command.action === "activate") console.log("激活成功，本机已可使用全部功能。");
+    if (decision.allowed && command.action === "trial") console.log("7 天试用已开始，本机已可使用全部功能。");
+    return decision.allowed ? 0 : 1;
+  } catch (err) {
+    if (err instanceof LicenseError && err.code === "source_build") {
+      console.log(err.message);
+      return 0;
+    }
+    console.error(`statux：${err instanceof Error ? err.message : "授权操作失败，请稍后重试。"}`);
+    return 1;
+  }
+}
+
+/**
+ * 付费功能门禁（仅官方构建生效，源码/自行构建直接放行）。
+ * 锁定后保留用户配置，help / doctor / widgets / license 命令仍可用。
+ */
+async function gatePaidFeature(command: CliCommand): Promise<boolean> {
+  const decision = await ensureLicensed({ opportunisticRefresh: command.type !== "stdin" });
+  if (decision.allowed) {
+    if (decision.mode === "grace") console.error(`statux：${decision.message}`);
+    return true;
+  }
+  if (command.type === "stdin") {
+    // statusLine 通道只输出一行中文提示，不破坏 Claude Code 的状态栏协议
+    console.log("statux 试用/授权已到期：运行 statux license activate 输入激活码");
+  } else {
+    console.error(`statux：${decision.message}`);
+  }
+  return false;
+}
+
 /** 主函数 */
 async function main() {
   const command = parseCliCommand(process.argv);
+
+  if (command.type === "license") {
+    process.exit(await runLicenseCommand(command));
+  }
+
+  const paidCommands = new Set(["setup", "tui", "history", "watch", "oneshot", "stdin"]);
+  if (paidCommands.has(command.type) && !(await gatePaidFeature(command))) {
+    process.exit(command.type === "stdin" ? 0 : 1);
+  }
 
   if (command.type === "setup") {
     const { setupIterm2 } = await import("./setup");

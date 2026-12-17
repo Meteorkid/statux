@@ -38,8 +38,12 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Build
-        run: bun build --compile --target ${{ matrix.target }} --outfile ${{ matrix.artifact }} src/cli.ts
+      - name: Build (official, license public key injected)
+        run: bun scripts/build.ts --target ${{ matrix.target }} --outfile ${{ matrix.artifact }}
+        env:
+          STATUX_OFFICIAL_BUILD: "1"
+          # 公钥不是私钥；缺失时构建脚本会拒绝生成官方包
+          SOFTWARE_LICENSE_PUBLIC_KEY: ${{ secrets.SOFTWARE_LICENSE_PUBLIC_KEY }}
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4

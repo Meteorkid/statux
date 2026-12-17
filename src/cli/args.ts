@@ -6,6 +6,7 @@ export type CliCommand =
   | { type: "oneshot" }
   | { type: "doctor" }
   | { type: "widgets" }
+  | { type: "license"; action: "status" | "trial" | "activate" | "refresh" | "deactivate"; code?: string }
   | { type: "help" }
   | { type: "stdin"; configPath?: string };
 
@@ -19,6 +20,11 @@ Usage:
   statux --history [days]         # Show usage history (default 7 days)
   statux widgets                  # List all available widgets
   statux doctor                   # Check local statux integrations
+  statux license status           # 查看试用/授权状态（官方构建）
+  statux license trial            # 开始或恢复 7 天试用（官方构建）
+  statux license activate [code]  # 输入激活码激活本机（最多 3 台）
+  statux license refresh          # 联网刷新离线租约
+  statux license deactivate       # 解绑本机（保留配置）
   statux --setup                  # Install iTerm2 plugin
   statux --config <path>          # Use custom config file
   statux --help | -h              # Show this help
@@ -44,6 +50,15 @@ export function parseCliCommand(argv: string[]): CliCommand {
     // 独立命令（无 flag 前缀，第一个出现的）
     if (arg === "doctor" || arg === "--doctor") return { type: "doctor" };
     if (arg === "widgets" || arg === "--widgets") return { type: "widgets" };
+    if (arg === "license") {
+      const action = args[i + 1];
+      if (action === "trial" || action === "refresh" || action === "deactivate") {
+        return { type: "license", action };
+      }
+      if (action === "activate") return { type: "license", action, code: args[i + 2] };
+      return { type: "license", action: "status" };
+    }
+    if (arg === "activate") return { type: "license", action: "activate", code: args[i + 1] };
     if (arg === "--setup") return { type: "setup" };
     if (arg === "--tui" || arg === "-t") return { type: "tui" };
     if (arg === "--oneshot" || arg === "-1") return { type: "oneshot" };
