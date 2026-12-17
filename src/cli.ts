@@ -177,6 +177,10 @@ async function runLicenseCommand(command: Extract<CliCommand, { type: "license" 
       console.log(formatLicenseStatus(decision));
       return decision.allowed ? 0 : 1;
     }
+    if (localLicenseStatus().mode === "source") {
+      console.log("源码 / 自行构建版不受激活限制，无需试用或激活。");
+      return 0;
+    }
     if (command.action === "deactivate") {
       console.log(await deactivateLicense());
       return 0;
@@ -192,7 +196,12 @@ async function runLicenseCommand(command: Extract<CliCommand, { type: "license" 
         const { createInterface } = await import("readline/promises");
         const rl = createInterface({ input: process.stdin, output: process.stderr });
         try {
-          code = (await rl.question("请输入激活码：")).trim();
+          code = (
+            await Promise.race([
+              rl.question("请输入激活码："),
+              new Promise<string>((resolve) => rl.once("close", () => resolve(""))),
+            ])
+          ).trim();
         } finally {
           rl.close();
         }
