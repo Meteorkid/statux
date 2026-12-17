@@ -120,6 +120,37 @@ bun run build:local
 
 ---
 
+## 试用与激活（官方构建）
+
+statux 源码按 [Apache License 2.0](LICENSE) 开放。**自行从源码构建不受激活限制**；收费的是官方构建、授权与支持（建议价 ¥9.9，待确认，以官网为准）。
+
+官方二进制首次使用付费功能时，需联网自动开始 **7 天试用**（试用按产品与设备在服务端登记，重装不重置）。试用或授权到期后，状态渲染、TUI、历史等付费功能会锁定，但**不会删除你的配置**，`--help`、`doctor`、`widgets` 与 `license` 命令仍可用。
+
+```bash
+# 查看试用/授权状态
+statux license status
+
+# 开始或恢复 7 天试用
+statux license trial
+
+# 输入激活码激活本机（不带参数时会提示输入；每份授权最多 3 台设备）
+statux license activate
+statux license activate <激活码>
+
+# 联网刷新离线租约
+statux license refresh
+
+# 解绑本机，释放一个设备名额（保留配置）
+statux license deactivate
+```
+
+- 激活码直接在软件内输入，不另设兑换码；达到 3 台上限时，可在本机运行 `statux license deactivate`，或到官网账户页解绑旧设备。
+- 服务端签发的离线租约最长 7 天；租约到期后若暂时连不上授权服务，还有 **3 天离线宽限**（不超过试用/订阅本身的到期时间），宽限内请尽快联网刷新。
+- 授权服务默认 `https://www.imagentx.top`，可用环境变量 `SOFTWARE_LICENSE_API_BASE_URL` 配置（必须为 HTTPS，本机调试可使用 `http://localhost`）。
+- 官方构建在打包时注入 Ed25519 授权**公钥**验签，仓库与二进制中不包含任何私钥或硬编码密钥；自行构建不注入公钥即不受激活限制。
+
+---
+
 ## 快速开始
 
 ```bash
@@ -819,4 +850,4 @@ git push origin v0.2.0
 
 ## License
 
-[Apache License 2.0](LICENSE)
+源码：[Apache License 2.0](LICENSE)。自行构建不受激活限制；官方构建、授权与支持为付费项（建议价 ¥9.9，待确认），见上方「试用与激活（官方构建）」。

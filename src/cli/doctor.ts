@@ -9,6 +9,7 @@ import {
   readCodexBridgeData,
   readLatestCodexThread,
 } from "../data/codex";
+import { localLicenseStatus } from "../license";
 
 const HOME = process.env.HOME || homedir();
 
@@ -142,6 +143,15 @@ function checkPricingCache(): DoctorCheck {
   }
 }
 
+function checkLicense(): DoctorCheck {
+  const decision = localLicenseStatus();
+  return {
+    status: decision.allowed ? "ok" : "warn",
+    name: "license",
+    detail: decision.allowed ? decision.message : `${decision.message}（配置保留）`,
+  };
+}
+
 function formatStatus(status: CheckStatus): string {
   if (status === "ok") return "[ok]";
   if (status === "warn") return "[warn]";
@@ -157,6 +167,7 @@ export function runDoctor(): number {
     checkIterm2Plugin(),
     checkUsageCredentials(),
     checkPricingCache(),
+    checkLicense(),
   ];
 
   console.log("statux doctor\n");
