@@ -8,6 +8,8 @@
 
 statux 是一个终端状态显示工具，为 [Claude Code](https://docs.anthropic.com/en/docs/claude-code)、[Codex (OpenAI)](https://github.com/openai/codex) 和 [iTerm2](https://iterm2.com/) 提供 AI Agent 的实时状态信息。支持 72 个可配置 Widget、Powerline 渲染、交互式 TUI 配置界面。
 
+> Also from Meteor Store: [XIsland](https://www.imagentx.top/en/products/xisland?utm_source=github&utm_medium=readme&utm_campaign=statux) — Dynamic Island control panel for Claude Code, Codex & Cursor on macOS (7-day trial).
+
 ```
 [CC] mdl:opus-4.7 │ ctx:[████████░░] 82% │ tok:in:45k out:12k cache:30k │ cost:~$0.35 │ time:25m
 git:main │ ±5 │ $/min:$0.01/min │ rl:42% │ tools:Read→Edit
